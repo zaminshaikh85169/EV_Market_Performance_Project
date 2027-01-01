@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+ev_market.db
+data/raw/*.csv
+data/processed/*.csv
+.env

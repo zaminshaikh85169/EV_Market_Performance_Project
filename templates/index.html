@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EV Market Performance & Insights</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#14213d;--muted:#667085;--blue:#2457e6}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--ink)}
+header{background:#10265a;color:white;padding:26px clamp(18px,4vw,56px)}
+header h1{margin:0 0 8px;font-size:clamp(22px,3vw,34px)}header p{margin:0;color:#dbe5ff}
+main{max-width:1400px;margin:auto;padding:24px clamp(14px,3vw,38px)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 6px 22px #172b4d0b;min-width:0}
+.metric span{color:var(--muted);font-size:13px}.metric strong{display:block;font-size:clamp(22px,3vw,30px);margin-top:8px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:16px}
+h2{font-size:17px;margin:0 0 16px}.chartbox{height:310px;position:relative}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0}
+select{padding:10px;border:1px solid #d5dbea;border-radius:9px;background:white}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:20px}
+.embed{margin-top:18px}.embed iframe{width:100%;height:650px;border:0}
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.chartbox{height:260px}header{padding:22px 16px}}
+</style></head>
+<body>
+<header><h1>Electric Vehicle Market Performance & Insights</h1><p>India | Registrations, manufacturer performance and public charging infrastructure</p></header>
+<main>
+<section class="grid">
+<div class="card metric"><span>Total EV registrations in available monthly series</span><strong id="total">Loading…</strong></div>
+<div class="card metric"><span>Data coverage</span><strong id="period">—</strong></div>
+<div class="card metric"><span>Manufacturers in sales dataset</span><strong id="makers">—</strong></div>
+<div class="card metric"><span>Operational public charging points*</span><strong id="stations">—</strong></div>
+</section>
+<div class="toolbar"><label for="year">Manufacturer sales year:</label><select id="year"><option>2024</option><option>2023</option><option>2022</option><option>2021</option><option>2020</option><option>2019</option><option>2018</option><option>2017</option><option>2016</option><option>2015</option></select></div>
+<section class="charts">
+<div class="card"><h2>Annual EV registrations trend</h2><div class="chartbox"><canvas id="annual"></canvas></div></div>
+<div class="card"><h2>Registrations by vehicle category</h2><div class="chartbox"><canvas id="category"></canvas></div></div>
+<div class="card"><h2>Top 10 manufacturers</h2><div class="chartbox"><canvas id="manufacturer"></canvas></div></div>
+<div class="card"><h2>Public charging points by state</h2><div class="chartbox"><canvas id="states"></canvas></div></div>
+</section>
+{% if embed_url %}<section class="card embed"><h2>Published Tableau dashboard</h2><iframe src="{{ embed_url }}" title="Tableau dashboard" allowfullscreen></iframe></section>{% endif %}
+<p class="note">*Charging-point totals are a snapshot from the supplied source, not a live count. Registration coverage and manufacturer-sales coverage have different date ranges. Manufacturer locations are a separate listed-maker reference and should not be interpreted as a complete official registry. Figures are reproduced from the cited dataset and may be revised by the source owner.</p>
+</main>
+<script>
+const fmt=n=>Number(n||0).toLocaleString('en-IN');
+async function get(u){const r=await fetch(u);if(!r.ok)throw new Error('API error');return r.json()}
+let charts={};
+function draw(id,type,labels,data,label,horizontal=false){
+ if(charts[id])charts[id].destroy();
+ charts[id]=new Chart(document.getElementById(id),{type,data:{labels,datasets:[{label,data,backgroundColor:type==='line'?'#2457e6':'#4f79ed',borderColor:'#2457e6',borderWidth:2,tension:.25,fill:type==='line'?false:undefined}]},
+ options:{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?'y':'x',plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
+}
+async function load(){
+ const s=await get('/api/summary');
+ document.getElementById('total').textContent=fmt(s.total_registrations);
+ document.getElementById('period').textContent=s.period;
+ document.getElementById('makers').textContent=fmt(s.manufacturers);
+ document.getElementById('stations').textContent=fmt(s.charging_stations);
+ const a=await get('/api/annual');draw('annual','line',a.map(x=>x.Year),a.map(x=>x.Registrations),'Registrations');
+ const c=await get('/api/categories');draw('category','bar',c.map(x=>x.Vehicle_Category),c.map(x=>x.Registrations),'Registrations',true);
+ await loadMakers();
+ const st=await get('/api/states');draw('states','bar',st.map(x=>x.State),st.map(x=>x.Operational_Charging_Stations),'Charging points',true);
+}
+async function loadMakers(){const y=document.getElementById('year').value;const m=await get('/api/manufacturers?year='+y);draw('manufacturer','bar',m.map(x=>x.Manufacturer),m.map(x=>x.Sales),'Sales',true)}
+document.getElementById('year').addEventListener('change',loadMakers);load().catch(e=>alert('Could not load dashboard. Run ingestion and restart the app.'));
+</script></body></html>
